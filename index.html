@@ -1008,7 +1008,34 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 <style id="free-picks-css">.app-tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important}.free-picks-grid{display:grid;grid-template-columns:minmax(240px, .8fr) minmax(0,1.2fr);gap:14px}.free-pick-card{border:1px solid #42678b;border-radius:12px;padding:14px;margin-bottom:10px;background:var(--panel);overflow-wrap:anywhere}.free-pick-card strong{color:var(--lime)}.free-pick-card p{white-space:pre-wrap;margin:6px 0}.free-pick-card small{color:var(--muted)}@media(max-width:750px){.free-picks-grid{grid-template-columns:1fr}.mobile-dock{grid-template-columns:repeat(4,minmax(0,1fr))!important}.mobile-dock button{min-width:0;padding-inline:2px!important;font-size:10px!important}}</style><style>#freeFeed .free-pick-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-bottom:10px;background:#173653;border:1px solid #4376a1;border-left:4px solid #64b5ff}#freeFeed .win{background:#123d33;border-color:#35dfa2}#freeFeed .loss{background:#402b3b;border-color:#ff7387}#freeFeed .void{background:#34445b} .free-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}#freeFeed .schedule-pick-center{text-align:left;padding:0}#freePropBuilder{margin:10px 0;padding:10px;border:1px solid #35516b;border-radius:10px}#freePropBuilder summary{cursor:pointer;margin-bottom:8px}</style><style id="free-silver-theme">#freeFeed .free-pick-card.pending{background:linear-gradient(125deg,#343a43,#626b77 48%,#303640)!important;border:1px solid #aeb8c5!important;border-left:4px solid #e2e8f0!important;color:#f8fafc!important;box-shadow:inset 0 1px 0 #e8eef640,0 3px 12px #0005!important}#freeFeed .free-pick-card.pending .schedule-meta,#freeFeed .free-pick-card.pending small{color:#d4dce6}#freeFeed .free-pick-card.pending .free-card-head strong{color:#e2e8f0}#freeFeed .free-pick-card.pending .schedule-pick-center{color:#f5f7fa}#freeFeed .free-card-head{align-items:center;justify-content:space-between}#freeFeed .free-delete{border:1px solid #aeb8c5;background:#303640;color:#e8edf4;border-radius:8px;width:34px;height:34px;font-size:23px;line-height:1;cursor:pointer;flex:none}#freeFeed .free-delete:hover{background:#702b28;color:white}#freePicksPanel .sectionhead h2{color:#e2e8f0}</style><style>#freeFeed .schedule-pick-center:not(.prop-tracked) .live-prop{background:none;border:0;padding:4px 0;margin:0;font-size:11px;color:#e6c77e}#freeFeed .schedule-pick-center:not(.prop-tracked) .live-prop:before{display:none}#freeFeed .schedule-pick-center.prop-tracked>.selected-pick-content{display:none!important}</style><style id="free-picks-full-width-tracker">
 #freeFeed .free-pick-card > .schedule-pick-center {align-self:stretch!important;width:100%!important;max-width:none!important;box-sizing:border-box;margin:0!important;padding:0!important;}
 #freeFeed .free-pick-card .live-prop {display:block;width:100%!important;max-width:none!important;box-sizing:border-box;margin-left:0!important;margin-right:0!important;}
-</style></head><body><style id="survivor-access-css">
+</style><style id="schedule-density-final">
+#schedule .day{padding:8px!important;border-radius:10px!important}
+#schedule .daytop{margin:0 0 5px!important;font-size:11px!important}
+#schedule .picktiles{gap:7px!important;margin-top:5px!important}
+#schedule .picktile{position:relative;min-height:0!important;padding:9px 10px!important;gap:4px!important;align-items:start!important;grid-template-rows:auto auto auto!important}
+#schedule .schedule-main{gap:3px!important}
+#schedule .schedule-name{padding-right:118px!important;min-height:34px!important;gap:6px!important}
+#schedule .schedule-name .avatar{width:29px!important;height:29px!important}
+#schedule .schedule-name .player-link{padding:0!important;gap:6px!important}
+#schedule .schedule-odds{position:absolute!important;top:9px!important;right:10px!important;max-width:116px!important;font-size:17px!important;line-height:1.05!important;text-align:right!important;white-space:normal!important}
+#schedule .schedule-odds small{font-size:9px!important;margin-top:2px!important}
+#schedule .live-score{padding:5px 7px!important;margin:2px 0!important;border-radius:7px!important}
+#schedule .ls-head{margin-bottom:1px!important;font-size:9px!important}
+#schedule .ls-team{padding:2px 0!important;grid-template-columns:20px minmax(0,1fr) auto!important;gap:5px!important}
+#schedule .ls-logo{width:20px!important;height:20px!important}
+#schedule .ls-number{font-size:17px!important}
+#schedule .schedule-meta{font-size:10px!important;line-height:1.2!important}
+#schedule .schedule-pick-center{padding:2px 0!important;margin:0!important;border:0!important;min-height:0!important;text-align:left!important;line-height:1.2!important}
+#schedule .selected-pick-content{gap:6px!important;justify-content:flex-start!important}
+#schedule .selected-pick-logo,#schedule .selected-pick-fallback{width:24px!important;height:24px!important;flex-basis:24px!important}
+#schedule .pick-explain-trigger{padding:2px 0!important;line-height:1.2!important}
+#schedule .pick-hint{margin-top:1px!important;font-size:10px!important}
+#schedule .schedule-side{min-height:0!important;gap:0!important;padding:0!important;margin:0!important;align-self:start!important;justify-content:flex-end!important}
+#schedule .schedule-controls{margin:0 0 0 auto!important;gap:4px!important;min-height:0!important}
+#schedule .schedule-controls select{min-height:28px!important;height:28px!important;padding:2px 5px!important;font-size:11px!important}
+#schedule .schedule-controls button{min-height:30px!important;height:30px!important;width:30px!important;padding:0!important}
+</style>
+</head><body><style id="survivor-access-css">
 body.access-locked>.wrap{display:none!important}#survivorAccessOverlay[hidden]{display:none!important}
 #survivorAccessOverlay{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:linear-gradient(180deg,rgba(3,8,16,.62),rgba(3,8,16,.78)),url("./icon-512.png") center center / cover no-repeat #070d17;padding:20px}
 #survivorAccessBox{width:min(420px,100%);padding:30px;border:1px solid #8ed65a88;border-radius:20px;background:rgba(7,18,30,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 25px 90px #000c,0 0 40px #b6f76b1a;text-align:center}
