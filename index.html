@@ -1609,9 +1609,9 @@ const fallbackAvatar='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http:
 const avatarSlug=p=>String(p||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const photoUrl=p=>profilePhotos[p]||('./avatars/'+encodeURIComponent(avatarSlug(p))+'.webp');
 const avatar=(p,large=false)=>`<img class="avatar ${large?'avatar-lg':''}" src="${esc(photoUrl(p))}" alt="Foto de ${esc(p)}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackAvatar}'">`;
-const isChampion=p=>["roo"].includes(String(p||"").trim().toLowerCase());
+const isChampion=p=>tableChampionOrder(p)<2;
 const tableChampionOrder=p=>({adolfo:0,'luis lopez':1})[String(p).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ')]??2;
-const person=(p,inStandings=false)=>`<span class="person player-identity"><button type="button" class="player-avatar-trigger" data-profile="${esc(p)}" title="Ver perfil y tendencias de ${esc(p)}" aria-label="Ver perfil y tendencias de ${esc(p)}">${avatar(p)}</button><span>${esc(p)}</span>${(inStandings?tableChampionOrder(p)<2:isChampion(p))?'<span class="champion-badge" title="Campeón vigente">👑 CAMPEÓN</span>':''}</span>`;
+const person=(p,inStandings=false)=>`<span class="person player-identity"><button type="button" class="player-avatar-trigger" data-profile="${esc(p)}" title="Ver perfil y tendencias de ${esc(p)}" aria-label="Ver perfil y tendencias de ${esc(p)}">${avatar(p)}</button><span>${esc(p)}</span>${isChampion(p)?'<span class="champion-badge" title="Campeón vigente">👑 CAMPEÓN</span>':''}</span>`;
 const minimum=window.survivorMinimum=w=>Number(w)===0?1.10:1.30,getWeek=()=>Number($('week').value),fmt=n=>Number(n).toFixed(2);
 const dec=(o,f)=>{let n=Number(o);return f==='american'?(n>0?1+n/100:n<0?1+100/Math.abs(n):NaN):n>1?n:NaN};
 const survivalLosses=(p,w=Infinity,exclude=null)=>{
@@ -3888,6 +3888,11 @@ document.addEventListener('leagueMediaReady',({detail})=>{
 });
 function prepareCard(card,r){
  const meta=card.querySelector('.schedule-meta');
+ const quote=card.querySelector('.free-card-head > span:last-child');
+ quote.classList.add('entryPrice');
+ card.querySelector('.espnSignal').before(quote);
+ meta.title=meta.textContent;
+ meta.textContent=meta.title.replace(/^Soccer · /,'').replace(/ \([^)]*\)$/,'');
  const feed=liveFeeds[String(r.league||'').toLowerCase().replace(/^soccer\s*·\s*/,'')];
  if(meta&&feed){
   meta.dataset.feed=feed;
@@ -3903,6 +3908,9 @@ function prepareCard(card,r){
   card.querySelector('.schedule-pick-center').remove();
   panel.innerHTML=r.selection.split(' ⊕ ').map((v,i)=>'<div class="pairItem"><b>'+(i+1)+' · '+esc(v)+'</b></div>').join('');
   return
+ }
+ if(/^(Moneyline|Spread|Team Total|Game Total) · /.test(r.selection)){
+  card.querySelector('.free-card-head strong').textContent='Selección';
  }
  setupPhoto(card,row)
 }
@@ -4140,7 +4148,7 @@ const graves=document.getElementById('panteonPlots');if(graves){const buried=all
 if(!all.some(r=>r.total>0))all.sort((a,b)=>Number(!!a.loss)-Number(!!b.loss)||tableChampionOrder(a.p)-tableChampionOrder(b.p));
 const survivors=all.filter(r=>!r.loss);$('rankings').innerHTML=(survivors.length===1?`<div class="pill win">🏆 ${esc(survivors[0].p)}</div>`:'')+all.map((r,i)=>`<div class="rank ${r.loss?'eliminated-player':''}"><span class="place">${i+1}</span><span class="who"><span class="sc-rank-player-line">${person(r.p,true)}<span class="sc-rank-lives" title="${r.remaining} de 2 vidas restantes" aria-label="${r.remaining} de 2 vidas restantes">${Array.from({length:2},(_,i)=>`<img src="${i<r.remaining?SC_LIFE_MUSHROOM:SC_LIFE_SKULL}" alt="${i<r.remaining?'Vida disponible':'Vida perdida'}" class="sc-rank-life-icon ${i<r.remaining?'alive':'lost'}">`).join('')}</span></span><small>${r.loss?'💀 Eliminado · semana '+r.loss.week:'🟢 '+r.remaining+' '+(r.remaining===1?'vida':'vidas')+' restantes'} · ${r.wins} victorias</small><span class="weekly-pick-state ${hasSubmitted(r.p)?'submitted':'missing'}" title="Semana ${getWeek()}">${hasSubmitted(r.p)?'✓ Pick enviado':getWeek()===4&&survivalLosses(r.p).some(x=>x.forfeit)?'💀 Sin pick · vida perdida':'◷ Sin enviar'} · Semana ${getWeek()}</span></span><span class="tot">${fmt(r.total)}<small>Σ momios ganados</small></span><label class="fee-check"><input type="checkbox" data-fee-player="${esc(r.p)}" ${feePayments[r.p]===true?'checked':''} aria-label="Comisión de entrada pagada por ${esc(r.p)}"><span>Pagó entrada</span></label></div>`).join('');
 const groups={};for(const r of list){const day=(r.gameDate||'').slice(0,10)||'Sin fecha';(groups[day]??=[]).push(r)}
-$('schedule').innerHTML=Object.keys(groups).length?Object.keys(groups).sort().map(k=>`<div class="day"><div class="daytop">${esc(k)} · ${groups[k].length} picks</div><div class="picktiles">${groups[k].map(r=>`<article class="picktile free-pick-card ${esc(r.status)}" data-official="${esc(r.status)}"><div class="f-owner"><div class="pickWho">${person(r.player)}</div><span class="espnSignal" role="img" hidden></span><div class="resultCorner" title="Cambiar resultado oficial · Administrador">${r.status==='win'||r.status==='loss'?`<span class="resultMark ${r.status}" role="img" aria-label="${r.status==='win'?'Ganado':'Perdido'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${r.status==='win'?'M4 12l5 5L20 6':'M6 6l12 12M18 6L6 18'}"/></svg></span>`:r.status==='void'?'<span class="voidMark">—</span>':'<span class="ungraded">⋯</span>'}<select aria-label="Resultado de ${esc(r.player)} (requiere código de administrador)" data-status="${esc(r.id)}">${statusOptions(r)}</select></div></div><div class="free-card-head"><strong>${esc(marketName(r))}</strong><div class="schedule-meta">${esc(r.league)}</div><span>${esc(r.odds)} · ${(100/dec(r.odds,r.oddsFormat)).toFixed(1)}%</span></div><div class="schedule-pick-center"><div class="selected-pick-content">${esc(r.selection)}</div></div>${liveScoreMarkup(r)}<small class="free-result" hidden></small><div class="f-foot"><time class="pickDate">${esc(dateStr(r.gameDate))}</time><button type="button" data-explain="${esc(r.id)}" class="pick-explain-trigger">📝 Análisis</button><div class="schedule-controls"><button type="button" data-delete="${esc(r.id)}" title="Eliminar">×</button><button type="button" data-edit="${esc(r.id)}" class="schedule-edit" aria-label="Editar pick de ${esc(r.player)}" title="Editar pick">✎</button></div></div></article>`).join('')}</div></div>`).join(''):'<div class="empty">Sin partidos programados.</div>';
+$('schedule').innerHTML=Object.keys(groups).length?Object.keys(groups).sort().map(k=>`<div class="day"><div class="daytop">${esc(k)} · ${groups[k].length} picks</div><div class="picktiles">${groups[k].map(r=>`<article class="picktile free-pick-card ${esc(r.status)}" data-official="${esc(r.status)}"><div class="f-owner"><div class="pickWho">${person(r.player)}</div><span class="espnSignal" role="img" hidden></span><div class="resultCorner" title="Cambiar resultado oficial · Administrador">${r.status==='win'||r.status==='loss'?`<span class="resultMark ${r.status}" role="img" aria-label="${r.status==='win'?'Ganado':'Perdido'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${r.status==='win'?'M4 12l5 5L20 6':'M6 6l12 12M18 6L6 18'}"/></svg></span>`:r.status==='void'?'<span class="voidMark">—</span>':'<span class="ungraded">⋯</span>'}<select aria-label="Resultado de ${esc(r.player)} (requiere código de administrador)" data-status="${esc(r.id)}">${statusOptions(r)}</select></div></div><div class="free-card-head"><strong>${esc(marketName(r))}</strong><div class="schedule-meta">${esc(r.league)}</div><span>${esc(r.odds)} · ${(100/dec(r.odds,r.oddsFormat)).toFixed(1)}%</span></div>${liveScoreMarkup(r)}<div class="schedule-pick-center"><div class="selected-pick-content">${esc(r.selection)}</div></div><small class="free-result" hidden></small><div class="f-foot"><time class="pickDate">${esc(dateStr(r.gameDate))}</time><button type="button" data-explain="${esc(r.id)}" class="pick-explain-trigger">📝 Análisis</button><div class="schedule-controls"><button type="button" data-delete="${esc(r.id)}" title="Eliminar">×</button><button type="button" data-edit="${esc(r.id)}" class="schedule-edit" aria-label="Editar pick de ${esc(r.player)}" title="Editar pick">✎</button></div></div></article>`).join('')}</div></div>`).join(''):'<div class="empty">Sin partidos programados.</div>';
 for(const node of $('schedule').querySelectorAll('[data-live-id]')){
 const r=records.find(x=>String(x.id)===node.dataset.liveId);
 if(r)prepareCard(node.closest('article'),r)}
@@ -4701,4 +4709,41 @@ html body .wrap #weeklyDeadline{padding:9px 12px!important;margin-block:6px!impo
 .weekLine+.weekLine{margin-top:3px;color:#c4c3db;font-size:clamp(11px,3vw,13px)}
 #weeklyDeadline #deadlineClock{font-size:16px!important;color:#70e7c9!important;font-variant-numeric:tabular-nums}
 @media(max-width:360px){html body .wrap nav.mobile-dock button[data-mobile-tab] span:last-child{font-size:9px!important}}
+</style><style>
+body .wrap #schedule .picktiles{gap:7px!important;align-items:start}
+body .wrap #schedule .day{padding:6px!important}
+body .wrap #schedule .picktiles article.picktile.free-pick-card{gap:1px!important;padding:4px 8px 5px!important;min-width:0}
+#schedule .picktile .entryPrice{color:#c5afff;font:600 11px/1.2 system-ui;white-space:nowrap}
+#schedule .picktile .f-owner .pickWho{overflow-wrap:anywhere;font-size:12px}
+#schedule .picktile .f-owner :is(.player-avatar-trigger,img.avatar){height:25px!important;width:25px!important;min-width:25px!important}
+#schedule .picktile .free-card-head .schedule-meta{justify-content:flex-end;text-align:right;display:flex;align-items:center;gap:4px}
+#schedule .picktile .schedule-meta img.pickLeagueLogo{width:17px!important;height:17px!important}
+#schedule .picktile .schedule-pick-center{margin:0!important}
+#schedule .picktile .selected-pick-content{line-height:1.15!important;font-size:12px!important;overflow-wrap:anywhere}
+#schedule .picktile .live-score:has(.ls-board){padding:3px 4px!important;margin:2px 0!important}
+#schedule .picktile .f-foot{padding-top:1px!important;margin-top:0!important}
+#schedule .picktile.pairCard .pairPanel{gap:0;padding:0}
+#schedule .pairPanel .pairItem{padding:4px 1px;line-height:1.2;font-size:11px}
+#schedule .pairPanel .pairItem>div:first-child{gap:3px 6px}
+#schedule .pairMeter{margin-top:3px;height:4px}
+</style><style>
+body .wrap #schedule .picktiles article.picktile.free-pick-card{margin:0!important}
+#schedule .inlineMarket .schedule-pick-center:not(:has(.live-prop,.total-meter)){display:none!important}
+#schedule .picktile.inlineMarket .free-card-head strong{white-space:normal!important;overflow-wrap:anywhere;line-height:1.2;color:#efeaff!important;font-size:12px!important}
+#schedule .picktile.inlineMarket .free-card-head .schedule-meta{flex:0 0 auto;max-width:44%;overflow-wrap:anywhere}
+#schedule .picktile .free-card-head{padding:2px 0!important}
+</style><style>
+body .wrap #schedule .picktiles .picktile :is(.selected-pick-content,.pairItem b){
+ box-sizing:border-box;width:fit-content!important;min-width:0;max-width:100%!important;display:flex!important;align-items:center;justify-content:center!important;
+ background:#B29AFF!important;color:#19132D!important;border:1px solid #c7b6ff!important;
+ border-radius:7px!important;padding:4px 10px!important;text-align:center!important;font:800 12px/1.25 system-ui!important;
+ text-transform:none!important;letter-spacing:0!important;overflow-wrap:anywhere!important;white-space:normal!important;box-shadow:0 2px 5px #09061e40;
+}
+#schedule .picktile .selected-pick-content{margin:0 auto 0 0!important;align-self:flex-start}
+body .wrap #schedule .picktiles .picktile :is(.selected-pick-content,.pairItem b){text-align:left!important;justify-content:flex-start!important}
+#schedule .picktile .schedule-pick-center{margin:2px 0!important}
+#schedule .pairPanel .pairItem{border:0;padding:2px 0}
+#schedule .pairPanel .pairItem>div:first-child{flex-wrap:nowrap;gap:8px}
+#schedule .pairPanel .pairItem b{flex:0 1 auto}
+#schedule .pairPanel .pairItem span{max-width:35%;text-align:right;flex-shrink:0}
 </style></body></html>
