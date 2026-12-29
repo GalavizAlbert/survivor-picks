@@ -1446,7 +1446,7 @@ button.today-game:hover,button.today-game:focus-visible{background:#282b40;outli
 </style><style id="larger-team-logos">
 #schedule .live-score:has(.ls-board){container-type:inline-size}
 #schedule .ls-board .ls-team{--mark:48px;gap:6px}
-#schedule .ls-board .ls-team img.ls-logo{width:var(--mark)!important;height:var(--mark)!important;max-width:none!important;flex:0 0 var(--mark);margin-block:calc((20px - var(--mark))/2)!important;object-fit:contain;position:relative;top:-6px}
+#schedule .ls-board .ls-team img.ls-logo{width:var(--mark)!important;height:var(--mark)!important;max-width:none!important;flex:0 0 var(--mark);margin-block:0!important;object-fit:contain;position:relative;top:0}
 #schedule .live-score:has(.ls-possession-detail) .ls-logo{top:0!important}
 @container(max-width:390px){#schedule .ls-board .ls-team{--mark:44px;gap:3px}}
 @container(max-width:260px){#schedule .ls-board .ls-team{--mark:42px;gap:2px}}
@@ -1482,15 +1482,21 @@ button.today-game:hover,button.today-game:focus-visible{background:#282b40;outli
 #schedule .schedule-meta img.pickLeagueLogo{width:22px!important;height:22px!important;flex:none;object-fit:contain;border-radius:0;filter:drop-shadow(0 1px 2px #ffffff30)}
 </style><style>#schedule .f-foot{flex-wrap:wrap}#schedule .f-foot .pickDate{font:500 11px/1.3 system-ui;color:#bcbad7;margin-right:auto;white-space:nowrap}</style><style>
 #schedule .ls-board{container-type:inline-size}
-#schedule .ls-team .teamPrice{display:inline-block;flex:none;font:800 11px/1.3 system-ui;color:#74e6c3;background:#163239;border:1px solid #28504e;border-radius:6px;padding:2px 4px;white-space:nowrap}
-@container (max-width:440px){
- #schedule .ls-team:has(.teamPrice){gap:2px!important}
- #schedule .ls-team .teamPrice{font-size:10px;padding:1px 2px}
- #schedule .ls-team:has(.teamPrice) .ls-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#schedule .live-score:has(.ls-board){height:auto!important;max-height:none!important;row-gap:0!important;padding:3px 5px!important}
+#schedule .live-score .ls-board .ls-team{height:auto!important;max-height:none!important;gap:3px!important;flex-wrap:nowrap!important;--mark:40px}
+#schedule .teamStack{display:flex;flex:none;flex-direction:column;align-items:center;gap:1px}
+#schedule .teamStack .teamPrice{font:800 10px/1 system-ui;color:#74e6c3;white-space:nowrap}
+#schedule .live-score .ls-board .ls-team .ls-name{flex:0 1 auto!important;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.08;text-align:center}
+@container(max-width:390px){
+ #schedule .live-score .ls-board .ls-team{--mark:34px}
+ #schedule .live-score .ls-board{grid-template-columns:minmax(0,1fr) 24px 24px minmax(0,1fr)!important;gap:3px!important}
+ #schedule .live-score .ls-board .ls-number{width:23px!important}
+ #schedule .live-score .ls-board .ls-team .ls-name{font-size:10px!important}
 }
-@container (max-width:390px){
- #schedule .ls-board .ls-team:has(.teamPrice){flex-wrap:wrap!important;overflow:visible!important;row-gap:0!important}
- #schedule .ls-board .ls-team:has(.teamPrice) .ls-name{flex:0 0 100%!important;max-width:100%;font-size:10px;margin-top:9px}
+@container(max-width:265px){
+ #schedule .live-score .ls-board .ls-team{--mark:30px;gap:2px!important}
+ #schedule .teamStack .teamPrice{font-size:9px}
+ #schedule .live-score .ls-board .ls-team .ls-name{font-size:9px!important}
 }
 </style></head><body><style id="survivor-access-css">
 body.access-locked>.wrap{display:none!important}#survivorAccessOverlay[hidden]{display:none!important}
@@ -2247,8 +2253,8 @@ const liveCache=new Map();
 // Poll lightly, but fetch only when each game is due.
 const SCORE_LIVE_MS=30000,SCORE_UPCOMING_MS=60000,SCORE_POLL_MS=5000;
 const SCORE_LIVE_CACHE_MS=25000,SCORE_UPCOMING_CACHE_MS=55000;
-function scoreRefreshDue(state,checkedAt,confirmed=false,now=Date.now()){
- return !confirmed&&(!checkedAt||now-checkedAt>=(state==='live'||state==='final'?SCORE_LIVE_MS:SCORE_UPCOMING_MS));
+function scoreRefreshDue(state,checkedAt,confirmed=false,now=Date.now(),pickCard=false){
+ return !confirmed&&(!checkedAt||now-checkedAt>=(pickCard||state==='live'||state==='final'?SCORE_LIVE_MS:SCORE_UPCOMING_MS));
 }
 function espnEventType(event){return event?.competitions?.[0]?.status?.type||event?.status?.type||{}}
 function espnFinalType(type){return type?.completed===true&&!/cancel|postpon|suspend|abandon|forfeit/i.test((type.name||'')+' '+(type.description||''))}
@@ -2802,7 +2808,7 @@ function fitTeamMark(img,url){
  }
  logoBounds.get(url).then(transform=>{if(transform)img.style.transform=transform})
 }
-function cardML(node,pair,event,feed){
+async function cardML(node,pair,event,feed,league){
  if(!node.closest('#schedule'))return;
  const board=node.querySelector('.ls-board'),rows=board.querySelectorAll('.ls-team');
  function price(o,side){
@@ -2821,17 +2827,39 @@ function cardML(node,pair,event,feed){
   for(const o of list){
    const values=pair.map(p=>price(o,p.homeAway));
    if(!values.every(Boolean))continue;
-   rows.forEach((row,i)=>{
-    const odds=Number(values[i]);
-    const probability=odds<0?(-odds)/(100-odds):100/(100+odds);
-    const chip=statsElement('span','teamPrice',(100*probability).toFixed(1)+'%');
-    chip.title='Probabilidad implícita · Moneyline · ESPN'+(o.provider?.name?' · '+o.provider.name:'');
-    chip.setAttribute('aria-label',chip.title+' '+chip.textContent);row.prepend(chip)
-   });
+   display(values.map(v=>{
+    const odds=Number(v);
+    return odds<0?(-odds)/(100-odds):100/(100+odds)
+   }),'ESPN'+(o.provider?.name?' · '+o.provider.name:''));
    return true
   }
   return false
  }
+ function display(probs,source){
+  if(!board.isConnected)return;
+  rows.forEach((row,i)=>{
+   const chip=statsElement('span','teamPrice',(100*probs[i]).toFixed(1)+'%');
+   chip.title='Probabilidad implícita · Moneyline · '+source;
+   chip.setAttribute('aria-label',chip.title+' '+chip.textContent);
+   const stack=statsElement('span','teamStack');
+   row.prepend(stack);stack.append(row.querySelector('.ls-logo'),chip)
+  })
+ }
+ if(!espnEventType(event).completed&&pkSeriesFor(league,'ml')){
+  try{
+   const result=await pkGetOdds(league,event,{kind:'ml'});
+   const comps=orderedCompetitors(event.competitions[0].competitors,league);
+   const probs=pair.map(team=>{
+    const slot=comps.indexOf(team);
+    const hits=result.rows.filter(x=>x.team===slot&&x.side==='yes');
+    return slot>=0&&hits.length===1?hits[0].price.p:null
+   });
+   if(probs.every(p=>p>0&&p<1)){
+    display(probs,'Precio de compra antes de comisiones');return
+   }
+  }catch{}
+ }
+ if(!board.isConnected)return;
  if(!draw(event.competitions?.[0]?.odds)&&event.id)propSummary(feed,event.id).then(data=>draw(data.pickcenter||data.odds)).catch(()=>{})
 }
 function renderGameScoreboard(node,pair,type,detail='',fallbackNames=[],possession=null){
@@ -2855,7 +2883,7 @@ function renderGameScoreboard(node,pair,type,detail='',fallbackNames=[],possessi
  board.append(teamNodes[0],scores[0],scores[1],teamNodes[1]);node.replaceChildren(head,board);if(possession)node.append(nflPossessionDetail(possession));return true;
 }
 const scoreRefreshRecords=new WeakMap();
-async function refreshLiveScores(force=false){if(document.hidden)return;const nodes=[...document.querySelectorAll('#schedule [data-live-id], #freeFeed [data-live-id]')];await Promise.all(nodes.map(async node=>{const prior=scoreRefreshRecords.get(node);if(prior?.busy||(!force&&prior&&!scoreRefreshDue(prior.state,prior.checkedAt,prior.confirmed)))return;const refresh={state:prior?.state||'',checkedAt:Date.now(),confirmed:false,busy:true};scoreRefreshRecords.set(node,refresh);try{const r=node.furyRow||window.freeLiveRows?.get(node.dataset.liveId);if(!r)return;const feed=liveFeeds[String(r.league||'').toLowerCase().replace(/^soccer\s*·\s*/,'')],date=String(r.gameDate||'').slice(0,10),teams=String(r.match||'').split(/\s+(?:vs?\.?|@)\s+/i);function show(text,state=''){if(node.isConnected){clearLivePickLabel(node.closest('.picktile'),'Sin marcador');node.textContent=displayedMatchup(r.league,date,r.match)+" · "+text;node.dataset.state=state;const p=propParse(r.selection,feed?.split('/')[0]);if(p){const host=node.closest('.picktile').querySelector('.schedule-pick-center');let panel=host.querySelector('.live-prop');if(!panel){panel=document.createElement('div');panel.className='live-prop';host.append(panel);}panel.textContent=node.closest('#freeFeed,#schedule')?'Sin estadísticas':'📊 '+p.name+' · '+(p.under?'Under':'Over')+' '+p.line+' '+p.market+' · '+text;}}}if(!feed||teams.length!==2||!/^\d{4}-\d{2}-\d{2}$/.test(date)){show('Sin marcador');return;}try{const events=await liveBoardCandidates(feed,date);const matches=[];for(const e of events){const c=e.competitions?.[0],p=c?.competitors||[];if(p.length!==2)continue;for(const pair of [p,[p[1],p[0]]])if(liveMatch(teams[0],pair[0].team,r.league)&&liveMatch(teams[1],pair[1].team,r.league)){matches.push({e,c,pair});break;}}const dated=pickMatchesOnDate(matches,date,m=>m.e);if(dated.length!==1){show('Sin marcador');return;}const {e,c,pair:matchedPair}=dated[0],pair=orderedCompetitors(matchedPair,r.league),status=c.status||e.status||{},type=status.type||{},state=type.state;rememberMatchup(r.league,date,r.match,pair);if(!node.isConnected)return;espnSignal(node.closest('.picktile'),null);refresh.state=espnScoreState(type);renderGameScoreboard(node,pair,type,type.completed?'':deviceGameDetail(e,type,date),teams,nflPossession(e,pair,type,r.league));cardML(node,pair,e,feed);await renderLiveProp(node,r,feed,e,state,!!type.completed);const card=node.closest('.picktile'),isPick=!!node.closest('#freeFeed,#schedule');
+async function refreshLiveScores(force=false){if(document.hidden)return;const nodes=[...document.querySelectorAll('#schedule [data-live-id], #freeFeed [data-live-id]')];await Promise.all(nodes.map(async node=>{const prior=scoreRefreshRecords.get(node);if(prior?.busy||(!force&&prior&&!scoreRefreshDue(prior.state,prior.checkedAt,prior.confirmed,Date.now(),!!node.closest('#schedule'))))return;const refresh={state:prior?.state||'',checkedAt:Date.now(),confirmed:false,busy:true};scoreRefreshRecords.set(node,refresh);try{const r=node.furyRow||window.freeLiveRows?.get(node.dataset.liveId);if(!r)return;const feed=liveFeeds[String(r.league||'').toLowerCase().replace(/^soccer\s*·\s*/,'')],date=String(r.gameDate||'').slice(0,10),teams=String(r.match||'').split(/\s+(?:vs?\.?|@)\s+/i);function show(text,state=''){if(node.isConnected){clearLivePickLabel(node.closest('.picktile'),'Sin marcador');node.textContent=displayedMatchup(r.league,date,r.match)+" · "+text;node.dataset.state=state;const p=propParse(r.selection,feed?.split('/')[0]);if(p){const host=node.closest('.picktile').querySelector('.schedule-pick-center');let panel=host.querySelector('.live-prop');if(!panel){panel=document.createElement('div');panel.className='live-prop';host.append(panel);}panel.textContent=node.closest('#freeFeed,#schedule')?'Sin estadísticas':'📊 '+p.name+' · '+(p.under?'Under':'Over')+' '+p.line+' '+p.market+' · '+text;}}}if(!feed||teams.length!==2||!/^\d{4}-\d{2}-\d{2}$/.test(date)){show('Sin marcador');return;}try{const events=await liveBoardCandidates(feed,date);const matches=[];for(const e of events){const c=e.competitions?.[0],p=c?.competitors||[];if(p.length!==2)continue;for(const pair of [p,[p[1],p[0]]])if(liveMatch(teams[0],pair[0].team,r.league)&&liveMatch(teams[1],pair[1].team,r.league)){matches.push({e,c,pair});break;}}const dated=pickMatchesOnDate(matches,date,m=>m.e);if(dated.length!==1){show('Sin marcador');return;}const {e,c,pair:matchedPair}=dated[0],pair=orderedCompetitors(matchedPair,r.league),status=c.status||e.status||{},type=status.type||{},state=type.state;rememberMatchup(r.league,date,r.match,pair);if(!node.isConnected)return;espnSignal(node.closest('.picktile'),null);refresh.state=espnScoreState(type);renderGameScoreboard(node,pair,type,type.completed?'':deviceGameDetail(e,type,date),teams,nflPossession(e,pair,type,r.league));void cardML(node,pair,e,feed,r.league);await renderLiveProp(node,r,feed,e,state,!!type.completed);const card=node.closest('.picktile'),isPick=!!node.closest('#freeFeed,#schedule');
  if(card&&card.dataset.official&&card.dataset.official!=='pending'){card.classList.remove('pending','win','loss','void');card.classList.add(card.dataset.official)}if(espnEventHasFinalScores(e))refresh.confirmed=isPick?!!card&&['win','loss','void'].some(k=>card.classList.contains(k)):!propParse(r.selection,feed.split('/')[0]);
  }catch(e){show('Marcador no disponible');}}finally{refresh.busy=false}}));}
 // Read-only Kalshi market data. No order placement, account credentials, or paid API.
@@ -2893,7 +2921,7 @@ function pkQuoteWithProb(price){return pkQuote(price)+' · '+pkProb(price)+' imp
 function pkProbLabel(price){const e=statsElement('small','pk-prob',pkProb(price));e.title='Market-implied probability from current ask, before fees';e.setAttribute('aria-label','Implied probability '+pkProb(price));return e}
 
 async function pkFetch(series,eventTicker=''){
- const cacheKey=series+'|'+eventTicker;let old=picksKalshiCache.get(cacheKey);if(old&&Date.now()-old.at<55000)return old.promise;
+ const cacheKey=series+'|'+eventTicker;let old=picksKalshiCache.get(cacheKey);if(old&&Date.now()-old.at<(series.endsWith('GAME')?28000:55000))return old.promise;
  const promise=(async()=>{const rows=[];let cursor='';
   for(let i=0;i<30;i++){const url=new URL(PICKS_KALSHI_URL);url.search=new URLSearchParams({series_ticker:series,status:'open',limit:'1000',...(cursor?{cursor}:{}),...(eventTicker?{event_ticker:eventTicker}:{})});
    let r;for(let attempt=0;attempt<3;attempt++){
