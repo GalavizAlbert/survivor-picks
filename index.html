@@ -1257,6 +1257,9 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!impo
 .pk-spread-nav{display:flex;align-items:center;gap:4px}
 #kalshiFormQuotes .pk-spread-nav button{min-height:24px;padding:0 8px;font-size:15px}
 .pk-spread-reference{font-size:10px;color:#c9baff;line-height:1.3}
+button.pk-raw-quote{cursor:pointer;color:inherit;min-height:44px}
+button.pk-raw-quote:is(:hover,:focus-visible){outline:2px solid #baa5ff;background:#49367b}
+button.pk-raw-quote:disabled{opacity:.45;cursor:default}
 .pk-raw-quote{flex:1 0 58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid #41475f;background:#282c3e;border-radius:6px;padding:4px;line-height:1.1;white-space:nowrap}
 .pk-raw-quote b{font-size:12px;color:#69e7b5}.pk-raw-quote small{font-size:10px}
 
@@ -2266,7 +2269,7 @@ function espnEventHasFinalScores(event){return espnFinalType(espnEventType(event
 
 const propCache=new Map();
 const propMarkets={basketball:{'points':'points:PTS','rebounds':'rebounds:REB','assists':'assists:AST','pra':'points:PTS+rebounds:REB+assists:AST','points rebounds':'points:PTS+rebounds:REB','points assists':'points:PTS+assists:AST','rebounds assists':'rebounds:REB+assists:AST','points rebounds assists':'points:PTS+rebounds:REB+assists:AST','steals':'steals:STL','blocks':'blocks:BLK','steals blocks':'steals:STL+blocks:BLK','turnovers':'turnovers:TO','three pointers':'threePointFieldGoalsMade:3PT'},football:{'fumbles':'fumbles:FUM','fumbles lost':'fumbles:LOST','anytime td':'rushing:TD+receiving:TD','rushing yards (assumed)':'rushing:YDS','passing yards':'passing:YDS','rushing yards':'rushing:YDS','rush attempts':'rushing:CAR','pass completions':'passing:C/ATT','pass attempts':'passing:ATT','longest rush':'rushing:LONG','longest reception':'receiving:LONG','receiving yards':'receiving:YDS','receptions':'receiving:REC','passing touchdowns':'passing:TD','rushing touchdowns':'rushing:TD','receiving touchdowns':'receiving:TD','interceptions':'passing:INT','rushing receiving yards':'rushing:YDS+receiving:YDS','rush receiving yards':'rushing:YDS+receiving:YDS'},baseball:{'hits':'batting:H','home runs':'batting:HR','rbis':'batting:RBI','strikeouts':'pitching:K','total bases':'batting:TB'},hockey:{'goals':'goals:G','assists':'assists:A','points':'points:PTS','shots':'shots:S','saves':'saves:SV'},soccer:{'goals':'goals:G','assists':'assists:A','shots':'shots:SH','shots on target':'shotsOnTarget:ST','saves':'saves:SV'}};
-function propParse(raw,sport){if(String(raw).includes(' ⊕ '))return null;if(String(raw||'').startsWith('Team Total · '))return null;let t=String(raw||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();let m=t.match(/^(.+?)\s*[-–—:]?\s+(over|under|mas de|menos de)\s+(\d+(?:\.\d+)?)\s+(.+)$/i);if(!m){const alt=t.match(/^(.+?)\s+(.+?)\s+(over|under|mas de|menos de)\s+(\d+(?:\.\d+)?)$/i);if(alt)m=[alt[0],alt[1],alt[3],alt[4],alt[2]];}if(!m){const alt=t.match(/^(.+?)\s+([ou])\s*(\d+(?:\.\d+)?)\s+(.+)$/i);if(alt)m=[alt[0],alt[1],alt[2].toLowerCase()==='u'?'under':'over',alt[3],alt[4]];}if(!m){const alt=t.match(/^(.+?)\s+\+?(\d+(?:\.\d+)?)\s+(anytime\s+(?:td|touchdown)s?)$/i);if(alt)m=[alt[0],alt[1],'over',alt[2],alt[3]];}if(!m){const alt=t.match(/^(.+?)\s+anytime\s+(?:td|touchdown)s?$/i);if(alt)m=[alt[0],alt[1],'over','0.5','anytime td'];}if(!m)return null;let market=m[4].toLowerCase().replace(/\+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();const aliases={'rushing attempts':'rush attempts','carries':'rush attempts','passing completions':'pass completions','completions':'pass completions','fumble':'fumbles','fum':'fumbles','lost fumbles':'fumbles lost','puntos':'points','rebotes':'rebounds','asistencias':'assists','yardas por pase':'passing yards','yardas por tierra':'rushing yards','yardas por recepcion':'receiving yards','recepciones':'receptions','goles':'goals','tiros':'shots','tiros a puerta':'shots on target','pts':'points','reb':'rebounds','ast':'assists','rec':'receptions','passing tds':'passing touchdowns','3pt':'three pointers','3pm':'three pointers','3 pointers':'three pointers','three pointers made':'three pointers','3 pointers made':'three pointers','points rebounds and assists':'points rebounds assists','points and rebounds':'points rebounds','points and assists':'points assists','rebounds and assists':'rebounds assists','steals and blocks':'steals blocks','pr':'points rebounds','pa':'points assists','ra':'rebounds assists','rush rec yards':'rushing receiving yards','pass yds':'passing yards','rush yds':'rushing yards','rec yds':'receiving yards','receiving yds':'receiving yards','passing yds':'passing yards','rushing yds':'rushing yards','rebs':'rebounds','asts':'assists','rush receiving yds':'rushing receiving yards'};market=aliases[market]||market;if(sport==='football'&&/^(anytime td|anytime tds|anytime touchdown|anytime touchdowns)$/.test(market))market='anytime td';if(sport==='football'&&/^(yds|yards)$/.test(market)&&liveNorm(m[1])===liveNorm('Derrick Henry'))market='rushing yards (assumed)';const spec=propMarkets[sport]?.[market];return spec?{name:m[1].replace(/[-–—:]\s*$/,'').trim(),under:/under|menos/i.test(m[2]),line:Number(m[3]),market,spec}:null;}
+function propParse(raw,sport){if(String(raw).startsWith('Kalshi · '))return null;if(String(raw).includes(' ⊕ '))return null;if(String(raw||'').startsWith('Team Total · '))return null;let t=String(raw||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();let m=t.match(/^(.+?)\s*[-–—:]?\s+(over|under|mas de|menos de)\s+(\d+(?:\.\d+)?)\s+(.+)$/i);if(!m){const alt=t.match(/^(.+?)\s+(.+?)\s+(over|under|mas de|menos de)\s+(\d+(?:\.\d+)?)$/i);if(alt)m=[alt[0],alt[1],alt[3],alt[4],alt[2]];}if(!m){const alt=t.match(/^(.+?)\s+([ou])\s*(\d+(?:\.\d+)?)\s+(.+)$/i);if(alt)m=[alt[0],alt[1],alt[2].toLowerCase()==='u'?'under':'over',alt[3],alt[4]];}if(!m){const alt=t.match(/^(.+?)\s+\+?(\d+(?:\.\d+)?)\s+(anytime\s+(?:td|touchdown)s?)$/i);if(alt)m=[alt[0],alt[1],'over',alt[2],alt[3]];}if(!m){const alt=t.match(/^(.+?)\s+anytime\s+(?:td|touchdown)s?$/i);if(alt)m=[alt[0],alt[1],'over','0.5','anytime td'];}if(!m)return null;let market=m[4].toLowerCase().replace(/\+/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();const aliases={'rushing attempts':'rush attempts','carries':'rush attempts','passing completions':'pass completions','completions':'pass completions','fumble':'fumbles','fum':'fumbles','lost fumbles':'fumbles lost','puntos':'points','rebotes':'rebounds','asistencias':'assists','yardas por pase':'passing yards','yardas por tierra':'rushing yards','yardas por recepcion':'receiving yards','recepciones':'receptions','goles':'goals','tiros':'shots','tiros a puerta':'shots on target','pts':'points','reb':'rebounds','ast':'assists','rec':'receptions','passing tds':'passing touchdowns','3pt':'three pointers','3pm':'three pointers','3 pointers':'three pointers','three pointers made':'three pointers','3 pointers made':'three pointers','points rebounds and assists':'points rebounds assists','points and rebounds':'points rebounds','points and assists':'points assists','rebounds and assists':'rebounds assists','steals and blocks':'steals blocks','pr':'points rebounds','pa':'points assists','ra':'rebounds assists','rush rec yards':'rushing receiving yards','pass yds':'passing yards','rush yds':'rushing yards','rec yds':'receiving yards','receiving yds':'receiving yards','passing yds':'passing yards','rushing yds':'rushing yards','rebs':'rebounds','asts':'assists','rush receiving yds':'rushing receiving yards'};market=aliases[market]||market;if(sport==='football'&&/^(anytime td|anytime tds|anytime touchdown|anytime touchdowns)$/.test(market))market='anytime td';if(sport==='football'&&/^(yds|yards)$/.test(market)&&liveNorm(m[1])===liveNorm('Derrick Henry'))market='rushing yards (assumed)';const spec=propMarkets[sport]?.[market];return spec?{name:m[1].replace(/[-–—:]\s*$/,'').trim(),under:/under|menos/i.test(m[2]),line:Number(m[3]),market,spec}:null;}
 function propSummary(feed,id){
  const key=feed+'|'+id,old=propCache.get(key);
  if(old&&(old.pending||Date.now()-old.time<SCORE_LIVE_CACHE_MS))return old.promise;
@@ -3328,14 +3331,28 @@ function pkRenderPropCatalog(){
   const section=statsElement('section','pk-stat-section'),title=pkPropButton('','pk-stat-title',()=>{if(pkPropView.collapsed.has(marketKey))pkPropView.collapsed.delete(marketKey);else pkPropView.collapsed.add(marketKey);pkRenderPropCatalog()});
   title.append(statsElement('strong','',titleText),statsElement('small','',list.length+' contracts '+(pkPropView.collapsed.has(marketKey)?'＋':'−')));title.setAttribute('aria-expanded',String(!pkPropView.collapsed.has(marketKey)));section.append(title);
   if(!pkPropView.collapsed.has(marketKey)){
-   section.append(statsElement('small','pk-empty','Original contract terms · view only (not graded as standard over/under).'));
+   const soccer=league.startsWith('Soccer')||liveFeeds[league.toLowerCase()]?.startsWith('soccer/');
+   section.append(statsElement('small','pk-empty',soccer?'Elige YES o NO para copiar el contrato y su momio. Resultado manual.':'Original contract terms · view only (not graded as standard over/under).'));
    for(const r of list){
     const row=statsElement('div','pk-stat-row'),info=statsElement('div','pk-stat-name'),playerName=r.player||'';
     if(playerName&&pkPropIdentity(playerName,catalog.roster||[]))info.append(pkPropAvatar(playerName,identity(playerName),league));
     info.append(statsElement('strong','',r.label));row.append(info);
     const lines=statsElement('div','pk-lines');
     for(const [label,price] of [['YES',r.yes],['NO',r.no]]){
-     const b=statsElement('span','pk-raw-quote');b.append(statsElement('small','',label),statsElement('b','',price?price.decimal.toFixed(2)+'×':'—'),pkProbLabel(price));lines.append(b)
+     const b=soccer?pkPropButton('','pk-raw-quote',()=>{
+      if(!price||catalog!==pkCatalogState||pickKind!=='Player Prop'||catalog.key!==[el('freeLeague').value,el('freeDate').value,el('freeEvent').value.trim()].join('|'))return;
+      if(r.closeTime&&Date.parse(r.closeTime)<=Date.now()){b.disabled=true;status.textContent='Contrato cerrado. Actualiza las cuotas.';return}
+      const terms=[...new Set([r.seriesTitle||titleText,r.label].filter(Boolean))].join(' · ').replace(/⊕/g,'+').replace(/\s+/g,' ').trim();
+      const text='Kalshi · '+terms+' · '+label;
+      const other=$('secondLeg').hidden?'':$('legText').value.trim();
+      if(text.length+(other?other.length+3:0)>180){alert('El contrato supera el límite de 180 caracteres. Usa Manual para abreviarlo.');return}
+      manualDraft=text;chooseKind('Manual');
+      multiToggleQuote(b,{price},text);
+      $('pickHelp').textContent='Contrato de fútbol · Resultado manual.'+($('secondLeg').hidden?'':' Ingresa el momio combinado.');
+      $('selection').scrollIntoView({block:'center',behavior:'smooth'});
+     }):statsElement('span','pk-raw-quote');
+     if(soccer){b.disabled=!price;b.setAttribute('aria-label',[r.seriesTitle,r.label,label,pkProb(price)].join(' '))}
+     b.append(statsElement('small','',label),statsElement('b','',price?price.decimal.toFixed(2)+'×':'—'),pkProbLabel(price));lines.append(b)
     }row.append(lines);section.append(row)
    }
   }options.append(section)
@@ -3391,7 +3408,7 @@ async function pkLoadPropCatalog(league,game,key,seq){
      if(used.has(m.ticker))continue;
      const yes=pkPrice(m,'yes'),no=pkPrice(m,'no');if(!yes&&!no)continue;
      const label=pkSideText(m)||String(m.title||m.ticker);
-     raw.push({market:'contract:'+item.ticker,seriesTitle:item.title,label,player:pkPlayerLabel(label)||label,yes,no,ticker:m.ticker})
+     raw.push({market:'contract:'+item.ticker,seriesTitle:item.title,label,player:pkPlayerLabel(label)||label,yes,no,ticker:m.ticker,closeTime:m.close_time})
     }
    }catch{if(item.ticker==='KXNFLPASSTDS')state.tdStatus='Kalshi passing touchdown request failed. Tap Refresh to retry.';state.failed++}
    state.done++;
@@ -3989,7 +4006,7 @@ function trackRow(r){
  else if((m=selection.match(/^(.+?)\s+([+-]\d+(?:\.\d+)?)$/))&&!selection.includes(' · '))selection='Spread · '+m[1]+' · '+m[2];
  return {...r,selection,event:r.match,event_date:r.gameDate}
 }
-function marketName(r){if(String(r.selection).includes(' ⊕ '))return '2 Legs';const t=trackRow(r).selection;return t.match(/^(Moneyline|Spread|Game Total|Team Total) · /)?.[1]||(propParse(t,liveFeeds[String(r.league).toLowerCase().replace(/^soccer\s*·\s*/,'')]?.split('/')[0])?'Player Prop':'Pick')}
+function marketName(r){if(String(r.selection).startsWith('Kalshi · ')&&!String(r.selection).includes(' ⊕ '))return 'Player Prop';if(String(r.selection).includes(' ⊕ '))return '2 Legs';const t=trackRow(r).selection;return t.match(/^(Moneyline|Spread|Game Total|Team Total) · /)?.[1]||(propParse(t,liveFeeds[String(r.league).toLowerCase().replace(/^soccer\s*·\s*/,'')]?.split('/')[0])?'Player Prop':'Pick')}
 function showCardLeague(meta,feed){
  const button=Array.from($('leagueLogos').querySelectorAll('.leagueChoice')).find(b=>b.dataset.feed===feed);
  const url=button?.dataset.url;
@@ -4107,7 +4124,7 @@ function restorePick(value){
  if(kind!=='Moneyline')$('fl').value=String(parts.shift()).replace(/^\+/,'');
  buildSelection();if($('selection').value===value)return
  }
- const p=value.match(/^(.+?) (Over|Under) (\d+(?:\.\d+)?) (.+)$/);
+ const p=!value.startsWith('Kalshi · ')&&value.match(/^(.+?) (Over|Under) (\d+(?:\.\d+)?) (.+)$/);
  if(p&&[...$('propMarket').options].some(x=>x.value===p[4])){
  chooseKind('Player Prop');$('propAthlete').value=p[1];$('propDirection').value=p[2];$('propLine').value=p[3];$('propMarket').value=p[4];buildSelection();return
  }
