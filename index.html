@@ -1475,6 +1475,7 @@ button.today-game:hover,button.today-game:focus-visible{background:#282b40;outli
 #schedule .pairCard .resultCorner .ungraded{font-size:11px;white-space:nowrap}
 </style><style>
 #schedule .espnSignal:not([hidden]){display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;font:bold 20px/1 system-ui;color:#64ecb4;background:#15382f;border:1px solid #31785f}
+#schedule .pickLivePct:not([hidden]){display:inline-flex;align-items:center;flex:none;border:1px solid #31785f;border-radius:8px;background:#15382f;color:#64ecb4;padding:5px 6px;font:bold 12px/1.2 system-ui;font-variant-numeric:tabular-nums}
 #schedule .espnSignal[data-grade=loss]{color:#ff7889;background:#401d2a;border-color:#8c3a4b}
 #schedule .espnSignal[data-grade=void]{color:#ffdb8b;background:#392f21;border-color:#7e6743}
 </style><style>
@@ -2425,11 +2426,11 @@ function waitingBar(panel,status){
 }
 function espnSignal(card,result,final){
  const badge=card?.querySelector('.espnSignal');if(!badge)return;
- badge.awaiting=false;badge.hidden=!['win','loss','void'].includes(result);
+ badge.awaiting=false;badge.hidden=!final||!['win','loss','void'].includes(result);
  if(badge.hidden)return;
- badge.dataset.grade=result;
+ badge.dataset.grade=result;badge.classList.toggle("liveGrade",!final && result!=="void");
  const win=result==='win';
- badge.textContent=result==='void'?'–':final?(win?'✓':'✕'):(win?'↑':'↓');
+ badge.textContent=result==='void'?'–':(win?'✓':'✕');
  badge.title='ESPN · '+(result==='void'?'En la línea':final?(win?'Ganado':'Perdido'):(win?'Ganando':'Perdiendo'))+' · Solo referencia';
  badge.setAttribute('aria-label',badge.title)
 }
@@ -2754,7 +2755,7 @@ function scoreboardGlow(team){
 }
 // ESPN supplies the possessing team ID and, when available, the current down and field position.
 function nflPossession(game,pair,type,league){
- if(!/^NFL$/i.test(String(league||'').trim())||type?.state!=='in'||type.completed||pair?.length!==2)return null;
+ if(!/^(?:NFL|NCAA *· *Football)$/i.test(String(league||'').trim())||type?.state!=='in'||type.completed||pair?.length!==2)return null;
  const status=[type.name,type.description,type.detail,type.shortDetail].filter(Boolean).join(' ');
  if(/halftime|end[_ -]*(?:of[_ -]*)?(?:period|quarter|[1-4](?:st|nd|rd|th)?|first|second|third|fourth)|suspend|postpon|cancel|abandon|forfeit/i.test(status))return null;
  const situation=game?.competitions?.[0]?.situation;
@@ -2767,8 +2768,9 @@ function nflPossession(game,pair,type,league){
  const clean=value=>typeof value==='string'?value.replace(/&amp;/gi,'&').trim().replace(/\s+/g,' '):'';
  const short=clean(situation.shortDownDistanceText),field=clean(situation.possessionText);
  let detail=clean(situation.downDistanceText)||short;
+ if(!detail && /^[1-4]$/.test(situation.down) && (situation.isGoalToGo || /^\d+$/.test(situation.distance))) detail=situation.down+["","st","nd","rd","th"][situation.down]+" & "+(situation.isGoalToGo?"Goal":situation.distance);
  if(field&&!/\bat\b/i.test(detail)&&!detail.toLowerCase().includes(field.toLowerCase()))detail+=(detail?' at ':'at ')+field;
- return {index,name,text:name+' possession'+(detail?' · '+detail:'')};
+ return {index,name,text:'Posesión · '+name+(detail?' · '+detail:'')};
 }
 function nflPossessionBall(possession){
  const ball=statsElement('span','ls-possession-ball','🏈');
@@ -2824,6 +2826,35 @@ function patchLive(old,next){
  const before=Array.from(old.childNodes),after=Array.from(next.childNodes);
  after.forEach((child,i)=>before[i]?patchLive(before[i],child):old.append(child));
  for(const child of before.slice(after.length))child.remove()
+}
+async function pickLivePercent(node,r,event,type,pair){
+ const badge=node.closest('.picktile')?.querySelector('.pickLivePct');
+ if(!badge)return;
+ const token=badge.request=Symbol();
+ if(type?.state!=='in'||type.completed){badge.hidden=true;return}
+ function paint(value,source){
+  if(token!==badge.request||!node.isConnected)return;
+  badge.hidden=false;badge.textContent=value;
+  badge.title=source;badge.setAttribute('aria-label',source+' '+value)
+ }
+ if(badge.hidden)paint('…','Consultando momio en vivo');
+ try{
+  const pick=!r.selection.includes('⊕')&&pkParsePick(r.selection,r.league);
+  if(pick){
+   const quote=await pkGetOdds(r.league,event,pick).then(result=>pkExact(result,pick)).catch(()=>null);
+   if(quote?.price?.p>0&&quote.price.p<1)return paint(pkProb(quote.price),'Kalshi · Probabilidad implícita en vivo · Antes de comisiones');
+   if(pick.kind==='ml'&&!pick.marketSide&&pick.side!=='Draw'){
+    const teams=pair.filter(c=>liveNames(c.team).includes(liveNorm(pick.side)));
+    if(teams.length===1)for(const o of event.competitions[0].odds||[]){
+     const side=teams[0].homeAway;
+     const raw=String((o.moneyline||o.moneyLine)?.[side]?.current?.odds??'').trim().replace('−','-');
+     const a=/^even$/i.test(raw)?100:Number(raw);
+     if(Number.isFinite(a)&&Math.abs(a)>=100)return paint(pkProb({p:a<0?-a/(100-a):100/(100+a)}),'ESPN · Moneyline actual');
+    }
+   }
+  }
+ }catch{}
+ paint('—','Sin momio en vivo para este pick')
 }
 async function cardML(node,pair,event,feed,league){
  if(!node.closest('#schedule'))return;
@@ -2915,7 +2946,7 @@ function renderGameScoreboard(node,pair,type,detail='',fallbackNames=[],possessi
  return true;
 }
 const scoreRefreshRecords=new WeakMap();
-async function refreshLiveScores(force=false){if(document.hidden)return;const nodes=[...document.querySelectorAll('#schedule [data-live-id], #freeFeed [data-live-id]')];await Promise.all(nodes.map(async node=>{const prior=scoreRefreshRecords.get(node);if(prior?.busy||(!force&&prior&&!scoreRefreshDue(prior.state,prior.checkedAt,prior.confirmed,Date.now(),!!node.closest('#schedule'))))return;const refresh={state:prior?.state||'',checkedAt:Date.now(),confirmed:false,busy:true};scoreRefreshRecords.set(node,refresh);try{const r=node.furyRow||window.freeLiveRows?.get(node.dataset.liveId);if(!r)return;const feed=liveFeeds[String(r.league||'').toLowerCase().replace(/^soccer\s*·\s*/,'')],date=String(r.gameDate||'').slice(0,10),teams=String(r.match||'').split(/\s+(?:vs?\.?|@)\s+/i);function show(text,state=''){if(node.isConnected){clearLivePickLabel(node.closest('.picktile'),'Sin marcador');node.textContent=displayedMatchup(r.league,date,r.match)+" · "+text;node.dataset.state=state;const p=propParse(r.selection,feed?.split('/')[0]);if(p){const host=node.closest('.picktile').querySelector('.schedule-pick-center');let panel=host.querySelector('.live-prop');if(!panel){panel=document.createElement('div');panel.className='live-prop';host.append(panel);}panel.textContent=node.closest('#freeFeed,#schedule')?'Sin estadísticas':'📊 '+p.name+' · '+(p.under?'Under':'Over')+' '+p.line+' '+p.market+' · '+text;}}}if(!feed||teams.length!==2||!/^\d{4}-\d{2}-\d{2}$/.test(date)){show('Sin marcador');return;}try{const events=await liveBoardCandidates(feed,date);const matches=[];for(const e of events){const c=e.competitions?.[0],p=c?.competitors||[];if(p.length!==2)continue;for(const pair of [p,[p[1],p[0]]])if(liveMatch(teams[0],pair[0].team,r.league)&&liveMatch(teams[1],pair[1].team,r.league)){matches.push({e,c,pair});break;}}const dated=pickMatchesOnDate(matches,date,m=>m.e);if(dated.length!==1){show('Sin marcador');return;}const {e,c,pair:matchedPair}=dated[0],pair=orderedCompetitors(matchedPair,r.league),status=c.status||e.status||{},type=status.type||{},state=type.state;rememberMatchup(r.league,date,r.match,pair);if(!node.isConnected)return;refresh.state=espnScoreState(type);renderGameScoreboard(node,pair,type,type.completed?'':deviceGameDetail(e,type,date),teams,nflPossession(e,pair,type,r.league));void cardML(node,pair,e,feed,r.league);const signal=node.closest('.picktile')?.querySelector('.espnSignal');
+async function refreshLiveScores(force=false){if(document.hidden)return;const nodes=[...document.querySelectorAll('#schedule [data-live-id], #freeFeed [data-live-id]')];await Promise.all(nodes.map(async node=>{const prior=scoreRefreshRecords.get(node);if(prior?.busy||(!force&&prior&&!scoreRefreshDue(prior.state,prior.checkedAt,prior.confirmed,Date.now(),!!node.closest('#schedule'))))return;const refresh={state:prior?.state||'',checkedAt:Date.now(),confirmed:false,busy:true};scoreRefreshRecords.set(node,refresh);try{const r=node.furyRow||window.freeLiveRows?.get(node.dataset.liveId);if(!r)return;const feed=liveFeeds[String(r.league||'').toLowerCase().replace(/^soccer\s*·\s*/,'')],date=String(r.gameDate||'').slice(0,10),teams=String(r.match||'').split(/\s+(?:vs?\.?|@)\s+/i);function show(text,state=''){if(node.isConnected){void pickLivePercent(node,r);clearLivePickLabel(node.closest('.picktile'),'Sin marcador');node.textContent=displayedMatchup(r.league,date,r.match)+" · "+text;node.dataset.state=state;const p=propParse(r.selection,feed?.split('/')[0]);if(p){const host=node.closest('.picktile').querySelector('.schedule-pick-center');let panel=host.querySelector('.live-prop');if(!panel){panel=document.createElement('div');panel.className='live-prop';host.append(panel);}panel.textContent=node.closest('#freeFeed,#schedule')?'Sin estadísticas':'📊 '+p.name+' · '+(p.under?'Under':'Over')+' '+p.line+' '+p.market+' · '+text;}}}if(!feed||teams.length!==2||!/^\d{4}-\d{2}-\d{2}$/.test(date)){show('Sin marcador');return;}try{const events=await liveBoardCandidates(feed,date);const matches=[];for(const e of events){const c=e.competitions?.[0],p=c?.competitors||[];if(p.length!==2)continue;for(const pair of [p,[p[1],p[0]]])if(liveMatch(teams[0],pair[0].team,r.league)&&liveMatch(teams[1],pair[1].team,r.league)){matches.push({e,c,pair});break;}}const dated=pickMatchesOnDate(matches,date,m=>m.e);if(dated.length!==1){show('Sin marcador');return;}const {e,c,pair:matchedPair}=dated[0],pair=orderedCompetitors(matchedPair,r.league),status=c.status||e.status||{},type=status.type||{},state=type.state;rememberMatchup(r.league,date,r.match,pair);if(!node.isConnected)return;refresh.state=espnScoreState(type);renderGameScoreboard(node,pair,type,type.completed?'':deviceGameDetail(e,type,date),teams,nflPossession(e,pair,type,r.league));void pickLivePercent(node,r,e,type,pair);void cardML(node,pair,e,feed,r.league);const signal=node.closest('.picktile')?.querySelector('.espnSignal');
  if(signal)signal.awaiting=true;
  await renderLiveProp(node,r,feed,e,state,!!type.completed);
  if(signal?.awaiting)signal.hidden=true;const card=node.closest('.picktile'),isPick=!!node.closest('#freeFeed,#schedule');
@@ -4235,7 +4266,7 @@ const graves=document.getElementById('panteonPlots');if(graves){const buried=all
 if(!all.some(r=>r.total>0))all.sort((a,b)=>Number(!!a.loss)-Number(!!b.loss)||tableChampionOrder(a.p)-tableChampionOrder(b.p));
 const survivors=all.filter(r=>!r.loss);$('rankings').innerHTML=(survivors.length===1?`<div class="pill win">🏆 ${esc(survivors[0].p)}</div>`:'')+all.map((r,i)=>`<div class="rank ${r.loss?'eliminated-player':''}"><span class="place">${i+1}</span><span class="who"><span class="sc-rank-player-line">${person(r.p,true)}<span class="sc-rank-lives" title="${r.remaining} de 2 vidas restantes" aria-label="${r.remaining} de 2 vidas restantes">${Array.from({length:2},(_,i)=>`<img src="${i<r.remaining?SC_LIFE_MUSHROOM:SC_LIFE_SKULL}" alt="${i<r.remaining?'Vida disponible':'Vida perdida'}" class="sc-rank-life-icon ${i<r.remaining?'alive':'lost'}">`).join('')}</span></span><small>${r.loss?'💀 Eliminado · semana '+r.loss.week:'🟢 '+r.remaining+' '+(r.remaining===1?'vida':'vidas')+' restantes'} · ${r.wins} victorias</small><span class="weekly-pick-state ${hasSubmitted(r.p)?'submitted':'missing'}" title="Semana ${getWeek()}">${hasSubmitted(r.p)?'✓ Pick enviado':getWeek()===4&&survivalLosses(r.p).some(x=>x.forfeit)?'💀 Sin pick · vida perdida':'◷ Sin enviar'} · Semana ${getWeek()}</span></span><span class="tot">${fmt(r.total)}<small>Σ momios ganados</small></span><label class="fee-check"><input type="checkbox" data-fee-player="${esc(r.p)}" ${feePayments[r.p]===true?'checked':''} aria-label="Comisión de entrada pagada por ${esc(r.p)}"><span>Pagó entrada</span></label></div>`).join('');
 const groups={};for(const r of list){const day=(r.gameDate||'').slice(0,10)||'Sin fecha';(groups[day]??=[]).push(r)}
-$('schedule').innerHTML=Object.keys(groups).length?Object.keys(groups).sort().map(k=>`<div class="day"><div class="daytop">${esc(k)} · ${groups[k].length} picks</div><div class="picktiles">${groups[k].map(r=>`<article class="picktile free-pick-card ${esc(r.status)}" data-official="${esc(r.status)}"><div class="f-owner"><div class="pickWho">${person(r.player)}</div><span class="espnSignal" role="img" hidden></span><div class="resultCorner" title="Cambiar resultado oficial · Administrador">${r.status==='win'||r.status==='loss'?`<span class="resultMark ${r.status}" role="img" aria-label="${r.status==='win'?'Ganado':'Perdido'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${r.status==='win'?'M4 12l5 5L20 6':'M6 6l12 12M18 6L6 18'}"/></svg></span>`:r.status==='void'?'<span class="voidMark">—</span>':'<span class="ungraded">⋯</span>'}<select aria-label="Resultado de ${esc(r.player)} (requiere código de administrador)" data-status="${esc(r.id)}">${statusOptions(r)}</select></div></div><div class="free-card-head"><strong>${esc(marketName(r))}</strong><div class="schedule-meta">${esc(r.league)}</div><span>${esc(r.odds)} · ${(100/dec(r.odds,r.oddsFormat)).toFixed(1)}%</span></div>${liveScoreMarkup(r)}<div class="schedule-pick-center"><div class="selected-pick-content">${esc(r.selection)}</div></div><small class="free-result" hidden></small><div class="f-foot"><time class="pickDate">${esc(dateStr(r.gameDate))}</time><button type="button" data-explain="${esc(r.id)}" class="pick-explain-trigger">📝 Análisis</button><div class="schedule-controls"><button type="button" data-delete="${esc(r.id)}" title="Eliminar">×</button><button type="button" data-edit="${esc(r.id)}" class="schedule-edit" aria-label="Editar pick de ${esc(r.player)}" title="Editar pick">✎</button></div></div></article>`).join('')}</div></div>`).join(''):'<div class="empty">Sin partidos programados.</div>';
+$('schedule').innerHTML=Object.keys(groups).length?Object.keys(groups).sort().map(k=>`<div class="day"><div class="daytop">${esc(k)} · ${groups[k].length} picks</div><div class="picktiles">${groups[k].map(r=>`<article class="picktile free-pick-card ${esc(r.status)}" data-official="${esc(r.status)}"><div class="f-owner"><div class="pickWho">${person(r.player)}</div><span class="pickLivePct" hidden></span><span class="espnSignal" role="img" hidden></span><div class="resultCorner" title="Cambiar resultado oficial · Administrador">${r.status==='win'||r.status==='loss'?`<span class="resultMark ${r.status}" role="img" aria-label="${r.status==='win'?'Ganado':'Perdido'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${r.status==='win'?'M4 12l5 5L20 6':'M6 6l12 12M18 6L6 18'}"/></svg></span>`:r.status==='void'?'<span class="voidMark">—</span>':'<span class="ungraded">⋯</span>'}<select aria-label="Resultado de ${esc(r.player)} (requiere código de administrador)" data-status="${esc(r.id)}">${statusOptions(r)}</select></div></div><div class="free-card-head"><strong>${esc(marketName(r))}</strong><div class="schedule-meta">${esc(r.league)}</div><span>${esc(r.odds)} · ${(100/dec(r.odds,r.oddsFormat)).toFixed(1)}%</span></div>${liveScoreMarkup(r)}<div class="schedule-pick-center"><div class="selected-pick-content">${esc(r.selection)}</div></div><small class="free-result" hidden></small><div class="f-foot"><time class="pickDate">${esc(dateStr(r.gameDate))}</time><button type="button" data-explain="${esc(r.id)}" class="pick-explain-trigger">📝 Análisis</button><div class="schedule-controls"><button type="button" data-delete="${esc(r.id)}" title="Eliminar">×</button><button type="button" data-edit="${esc(r.id)}" class="schedule-edit" aria-label="Editar pick de ${esc(r.player)}" title="Editar pick">✎</button></div></div></article>`).join('')}</div></div>`).join(''):'<div class="empty">Sin partidos programados.</div>';
 for(const node of $('schedule').querySelectorAll('[data-live-id]')){
 const r=records.find(x=>String(x.id)===node.dataset.liveId);
 if(r)prepareCard(node.closest('article'),r)}
